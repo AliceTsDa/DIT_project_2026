@@ -4,6 +4,7 @@
 #   make update_cache -> one-off program that adds the keypoint positions to the SIFT cache
 #   make test_homography -> test program for our SVD and the normalized DLT
 #   make test_matcher -> test program for the descriptor matching
+#   make test_ransac -> test program for RANSAC (synthetic and real pairs)
 
 CXX         = g++
 COMMONFLAGS = -std=c++17 -Wall -Wextra $(shell pkg-config --cflags opencv4)
@@ -22,18 +23,23 @@ DEBUG_TARGET  = verify_debug
 UPDATE_TARGET = update_cache
 TEST_TARGET   = test_homography
 MATCH_TARGET  = test_matcher
+RANSAC_TARGET = test_ransac
 
-# UpdateCache.cpp, TestHomography.cpp and TestMatcher.cpp are the main() of
-# update_cache, test_homography and test_matcher, not part of the main program
+# UpdateCache.cpp and the Test*.cpp files are the main() of update_cache and
+# the test programs, not part of the main program
 UPDATE_MAIN   = $(SRC_DIR)/UpdateCache.cpp
 TEST_MAIN     = $(SRC_DIR)/TestHomography.cpp
 MATCH_MAIN    = $(SRC_DIR)/TestMatcher.cpp
-SOURCES       = $(filter-out $(UPDATE_MAIN) $(TEST_MAIN) $(MATCH_MAIN),$(wildcard $(SRC_DIR)/*.cpp))
+RANSAC_MAIN   = $(SRC_DIR)/TestRansac.cpp
+SOURCES       = $(filter-out $(UPDATE_MAIN) $(TEST_MAIN) $(MATCH_MAIN) $(RANSAC_MAIN),$(wildcard $(SRC_DIR)/*.cpp))
 UPDATE_OBJECTS = $(OBJ_DIR)/UpdateCache.o $(OBJ_DIR)/DescriptorSet.o $(OBJ_DIR)/SiftExtractor.o \
                  $(OBJ_DIR)/FileUtils.o $(OBJ_DIR)/Split.o
 TEST_OBJECTS  = $(OBJ_DIR)/TestHomography.o $(OBJ_DIR)/Homography.o $(OBJ_DIR)/MatrixUtils.o
 MATCH_OBJECTS = $(OBJ_DIR)/TestMatcher.o $(OBJ_DIR)/FeatureMatcher.o $(OBJ_DIR)/DescriptorSet.o \
                 $(OBJ_DIR)/Homography.o $(OBJ_DIR)/MatrixUtils.o
+RANSAC_OBJECTS = $(OBJ_DIR)/TestRansac.o $(OBJ_DIR)/Ransac.o $(OBJ_DIR)/FeatureMatcher.o \
+                 $(OBJ_DIR)/DescriptorSet.o $(OBJ_DIR)/Homography.o $(OBJ_DIR)/MatrixUtils.o \
+                 $(OBJ_DIR)/Split.o
 OBJECTS       = $(patsubst $(SRC_DIR)/%.cpp,$(OBJ_DIR)/%.o,$(SOURCES))
 DEBUG_OBJECTS = $(patsubst $(SRC_DIR)/%.cpp,$(DEBUG_OBJ_DIR)/%.o,$(SOURCES))
 
@@ -56,6 +62,9 @@ $(TEST_TARGET): $(TEST_OBJECTS)
 $(MATCH_TARGET): $(MATCH_OBJECTS)
 	$(CXX) $(CXXFLAGS) -o $@ $^
 
+$(RANSAC_TARGET): $(RANSAC_OBJECTS)
+	$(CXX) $(CXXFLAGS) -o $@ $^ $(LDLIBS)
+
 # -MMD -MP: also create .d files so a change in a header rebuilds the .cpp files that use it
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	@mkdir -p $(OBJ_DIR)
@@ -66,9 +75,9 @@ $(DEBUG_OBJ_DIR)/%.o: $(SRC_DIR)/%.cpp
 	$(CXX) $(DEBUGFLAGS) -MMD -MP -c $< -o $@
 
 clean:
-	rm -rf $(OBJ_DIR) $(DEBUG_OBJ_DIR) $(TARGET) $(DEBUG_TARGET) $(UPDATE_TARGET) $(TEST_TARGET) $(MATCH_TARGET)
+	rm -rf $(OBJ_DIR) $(DEBUG_OBJ_DIR) $(TARGET) $(DEBUG_TARGET) $(UPDATE_TARGET) $(TEST_TARGET) $(MATCH_TARGET) $(RANSAC_TARGET)
 
 -include $(OBJECTS:.o=.d) $(DEBUG_OBJECTS:.o=.d) $(OBJ_DIR)/UpdateCache.d $(OBJ_DIR)/TestHomography.d \
-         $(OBJ_DIR)/TestMatcher.d
+         $(OBJ_DIR)/TestMatcher.d $(OBJ_DIR)/TestRansac.d
 
 .PHONY: all debug clean

@@ -120,9 +120,46 @@ bool fitHomography(const vector<Match>& matches, const vector<int>& indices, vec
     }
     h = multiply3x3(t2Inverse, multiply3x3(hn, t));
     scaleHomography(h);
+    return isUsableHomography(h);
+}
 
+bool isUsableHomography(const vector<double>& h) {
     vector<double> unused;
-    return isFinite(h) && invert3x3(h, unused);
+    if (!isFinite(h) || !invert3x3(h, unused)) {
+        return false;
+    }
+
+    // orientation: Jacobian at (0, 0) is det(H) / H[8]^3, same sign as det * H[8]
+    if (determinant3x3(h) * h[8] <= 0) {
+        return false;
+    }
+
+    // S^-1 H S with S = diag(s, s, 1), so that pixel images of about s pixels
+    // become images of about size 1
+    vector<double> scale(9, 0.0), scaleInverse(9, 0.0);
+    scale[0] = IMAGE_SCALE;
+    scale[4] = IMAGE_SCALE;
+    scale[8] = 1.0;
+    scaleInverse[0] = 1.0 / IMAGE_SCALE;
+    scaleInverse[4] = 1.0 / IMAGE_SCALE;
+    scaleInverse[8] = 1.0;
+    vector<double> scaled = multiply3x3(scaleInverse, multiply3x3(h, scale));
+
+    vector<double> singularValues, v;
+    if (!jacobiSvd(scaled, 3, 3, singularValues, v)) {
+        return false;
+    }
+    double smallest = singularValues[0];
+    double largest = singularValues[0];
+    for (int i = 1; i < 3; i++) {
+        if (singularValues[i] < smallest) {
+            smallest = singularValues[i];
+        }
+        if (singularValues[i] > largest) {
+            largest = singularValues[i];
+        }
+    }
+    return largest > 0 && smallest >= MIN_SINGULAR_RATIO * largest;
 }
 
 bool project(const vector<double>& h, double x, double y, double& u, double& v) {

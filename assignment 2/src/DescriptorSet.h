@@ -24,6 +24,10 @@ public:
     float getX(int i) const;
     float getY(int i) const;
 
+    // All descriptor values (count * DIM bytes), for fast loops such as the
+    // matching: descriptor i starts at getData()[i * DIM]
+    const std::vector<unsigned char>& getData() const;
+
     // Copies descriptor i into a float vector of size DIM
     std::vector<float> getDescriptor(int i) const;
 

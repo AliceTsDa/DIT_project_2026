@@ -24,6 +24,10 @@ float DescriptorSet::getY(int i) const {
     return positions[2 * i + 1];
 }
 
+const vector<unsigned char>& DescriptorSet::getData() const {
+    return data;
+}
+
 vector<float> DescriptorSet::getDescriptor(int i) const {
     vector<float> result(DIM);
     copyDescriptor(i, result);

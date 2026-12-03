@@ -7,3 +7,4 @@ output/
 *.log
 update_cache
 test_homography
+test_matcher

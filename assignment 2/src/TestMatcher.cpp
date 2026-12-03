@@ -132,10 +132,10 @@ int main(int argc, char* argv[]) {
                     good++;
                 }
             }
-            char text[50];
-            snprintf(text, sizeof(text), "%d (%.0f%%)", good,
+            vector<char> text(50);
+            snprintf(text.data(), text.size(), "%d (%.0f%%)", good,
                      matches.empty() ? 0.0 : 100.0 * good / matches.size());
-            agree = text;
+            agree = text.data();
         }
 
         if (relevant || numPairs <= 10 || numPairs == NUM_CANDIDATES) {

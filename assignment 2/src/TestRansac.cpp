@@ -45,9 +45,7 @@ const int MAX_TRIALS = 2000;
 const double CONFIDENCE = 0.99;
 const double ACCURATE_PX = 5.0;
 
-static int numFailed = 0;
-
-static void check(const string& name, bool ok, const string& details) {
+static void check(int& numFailed, const string& name, bool ok, const string& details) {
     printf("%s  %-52s %s\n", ok ? "PASS" : "FAIL", name.c_str(), details.c_str());
     if (!ok) {
         numFailed++;
@@ -85,19 +83,19 @@ static Match makeMatch(double x, double y, double u, double v) {
 
 // ---------- Part 1 ----------
 
-static void testAdaptiveTrials() {
+static void testAdaptiveTrials(int& numFailed) {
     // w = 0.5: log(0.01) / log(1 - 0.0625) = 71.4 -> 72
     int t = Ransac::adaptiveTrials(50, 100, 0.99, 2000);
-    check("adaptive trials: w = 0.5 -> 72", t == 72, "got " + to_string(t));
+    check(numFailed, "adaptive trials: w = 0.5 -> 72", t == 72, "got " + to_string(t));
     t = Ransac::adaptiveTrials(0, 100, 0.99, 2000);
-    check("adaptive trials: w = 0 -> Tmax", t == 2000, "got " + to_string(t));
+    check(numFailed, "adaptive trials: w = 0 -> Tmax", t == 2000, "got " + to_string(t));
     t = Ransac::adaptiveTrials(100, 100, 0.99, 2000);
-    check("adaptive trials: w = 1 -> stop (0)", t == 0, "got " + to_string(t));
+    check(numFailed, "adaptive trials: w = 1 -> stop (0)", t == 0, "got " + to_string(t));
     t = Ransac::adaptiveTrials(1, 1000, 0.99, 2000);
-    check("adaptive trials: w = 0.001 -> Tmax", t == 2000, "got " + to_string(t));
+    check(numFailed, "adaptive trials: w = 0.001 -> Tmax", t == 2000, "got " + to_string(t));
 }
 
-static void testDegenerate() {
+static void testDegenerate(int& numFailed) {
     vector<int> sample(4);
     for (int i = 0; i < 4; i++) {
         sample[i] = i;
@@ -108,22 +106,22 @@ static void testDegenerate() {
     good.push_back(makeMatch(100, 0, 120, 10));
     good.push_back(makeMatch(100, 100, 120, 120));
     good.push_back(makeMatch(0, 100, 10, 120));
-    check("degenerate: good square is accepted", !Ransac::isDegenerateSample(good, sample), "");
+    check(numFailed, "degenerate: good square is accepted", !Ransac::isDegenerateSample(good, sample), "");
 
     vector<Match> repeated = good;
     repeated[3] = makeMatch(100.3, 100.2, 10, 120);  // same place as point 2 in Q
-    check("degenerate: repeated point", Ransac::isDegenerateSample(repeated, sample), "");
+    check(numFailed, "degenerate: repeated point", Ransac::isDegenerateSample(repeated, sample), "");
 
     vector<Match> collinear = good;
     collinear[3] = makeMatch(10, 120, 50, 50.3);  // on the line of points 0 and 2 in I
-    check("degenerate: collinear points in I", Ransac::isDegenerateSample(collinear, sample), "");
+    check(numFailed, "degenerate: collinear points in I", Ransac::isDegenerateSample(collinear, sample), "");
 
     vector<Match> folded = good;
     folded[2].u = 10;  // swap the last two points in I: the quad is folded
     folded[2].v = 120;
     folded[3].u = 120;
     folded[3].v = 120;
-    check("degenerate: folded quad", Ransac::isDegenerateSample(folded, sample), "");
+    check(numFailed, "degenerate: folded quad", Ransac::isDegenerateSample(folded, sample), "");
 
     // 6 matches, but only 3 different points in I
     vector<Match> few = good;
@@ -134,29 +132,29 @@ static void testDegenerate() {
     for (int i = 0; i < 6; i++) {
         all[i] = i;
     }
-    check("final inliers: only 3 different points in I",
+    check(numFailed, "final inliers: only 3 different points in I",
           !Ransac::hasFourDistinctPoints(few, all), "");
-    check("final inliers: 4 different points", Ransac::hasFourDistinctPoints(good, sample), "");
+    check(numFailed, "final inliers: 4 different points", Ransac::hasFourDistinctPoints(good, sample), "");
 
     vector<double> mirror(9, 0.0);
     mirror[0] = -1;  // u = -x: a mirrored image
     mirror[4] = 1;
     mirror[8] = 1;
-    check("usable H: mirror is rejected", !isUsableHomography(mirror), "");
+    check(numFailed, "usable H: mirror is rejected", !isUsableHomography(mirror), "");
     vector<double> squeeze(9, 0.0);
     squeeze[0] = 1;
     squeeze[4] = 1e-5;  // the whole image becomes a line
     squeeze[8] = 1;
-    check("usable H: almost singular is rejected", !isUsableHomography(squeeze), "");
+    check(numFailed, "usable H: almost singular is rejected", !isUsableHomography(squeeze), "");
     vector<double> zoom(9, 0.0);
     zoom[0] = 0.3;
     zoom[4] = 0.3;
     zoom[2] = 150;
     zoom[8] = 1;
-    check("usable H: zoom out by 3 + shift is accepted", isUsableHomography(zoom), "");
+    check(numFailed, "usable H: zoom out by 3 + shift is accepted", isUsableHomography(zoom), "");
 }
 
-static void testSyntheticRansac(mt19937& generator) {
+static void testSyntheticRansac(int& numFailed, mt19937& generator) {
     vector<double> groundTruth;
     if (!readHomography(HP_PATH + "/v_bird/H_1_2", groundTruth)) {
         fprintf(stderr, "Error: cannot read the ground truth (run from the code/ folder)\n");
@@ -182,18 +180,18 @@ static void testSyntheticRansac(mt19937& generator) {
     if (result.valid) {
         cornerError(result.h, groundTruth, 1000, 700, error);
     }
-    char details[120];
-    snprintf(details, sizeof(details), "%d inliers, %d trials, corner error %.2f px",
+    vector<char> details(120);
+    snprintf(details.data(), details.size(), "%d inliers, %d trials, corner error %.2f px",
              result.numInliers, result.numTrials, error);
     // about 200 true inliers; a few random outliers may also fall within tau
-    check("RANSAC: 200 inliers + 300 outliers",
+    check(numFailed, "RANSAC: 200 inliers + 300 outliers",
           result.valid && result.numInliers >= 190 && result.numInliers <= 215 && error < 1.0,
-          details);
-    check("RANSAC: adaptive stop before Tmax (w = 0.4 -> ~178)",
+          details.data());
+    check(numFailed, "RANSAC: adaptive stop before Tmax (w = 0.4 -> ~178)",
           result.numTrials < MAX_TRIALS, "trials " + to_string(result.numTrials));
 
     vector<Match> three(matches.begin(), matches.begin() + 3);
-    check("RANSAC: 3 matches -> not valid", !ransac.run(three).valid, "");
+    check(numFailed, "RANSAC: 3 matches -> not valid", !ransac.run(three).valid, "");
 }
 
 // ---------- Parts 2 and 3 ----------
@@ -265,13 +263,13 @@ static void testRelevantPairs(mt19937& generator) {
                     if (error < ACCURATE_PX) {
                         numAccurate++;
                     }
-                    char text[30];
-                    snprintf(text, sizeof(text), "%.2f", error);
-                    corner = text;
+                    vector<char> text(30);
+                    snprintf(text.data(), text.size(), "%.2f", error);
+                    corner = text.data();
                 }
-                char text[30];
-                snprintf(text, sizeof(text), "%.2f", result.medianError);
-                median = text;
+                vector<char> text(30);
+                snprintf(text.data(), text.size(), "%.2f", result.medianError);
+                median = text.data();
             }
             string pair = sequence + " 1->" + to_string(j);
             printf("%-22s %7d %8d %8s %10s %9d %8.1f %8.1f\n", pair.c_str(), numMatches,
@@ -326,11 +324,12 @@ static void testDistractors(mt19937& generator) {
 }
 
 int main() {
+    int numFailed = 0;
     mt19937 generator(1);
 
-    testAdaptiveTrials();
-    testDegenerate();
-    testSyntheticRansac(generator);
+    testAdaptiveTrials(numFailed);
+    testDegenerate(numFailed);
+    testSyntheticRansac(numFailed, generator);
 
     testRelevantPairs(generator);
     testDistractors(generator);

@@ -1,335 +1,258 @@
-# Image Search with Vector Representations — Experimental Study
+# Geometric Verification and Re-ranking with SIFT and RANSAC — Experimental Study
 
-K23γ: Software Development for Algorithmic Problems, programming assignment 1,
+K23γ: Software Development for Algorithmic Problems, programming assignment 2,
 winter semester 2026–27.
 
 ## 1. Summary
 
-Every image is turned into a vector of dimension K = 256 (a bag of visual words
-over SIFT descriptors), and four search methods are compared on these vectors:
-exhaustive search (Exact), LSH, random projection on the hypercube (Hypercube)
-and IVFFlat. IVFPQ was not implemented. Parameters were chosen on the
-validation set and the final evaluation was done on the test set for
-D ∈ {1000, 5000, 10000, 25000} MIRFlickr images.
+The top C candidates of the five search methods of assignment 1 (BoVW vectors,
+K = 256) are verified geometrically: SIFT descriptors are matched with Lowe's
+ratio test, a homography is estimated with our own RANSAC / normalized DLT /
+SVD, and the C candidates are re-ranked by the number of final inliers.
+Parameters were chosen on the validation set (ρ = 0.8, **τ = 5**, Tmax = 2000,
+p = 0.99, adaptive on) and the final evaluation was done on the test set
+(23 queries, 115 relevant pairs) for D ∈ {1000, 5000, 10000, 25000} and
+C ∈ {20, 50, 100}.
 
-Main results (test set, D = 25000):
+Main results (test set, C = 100):
 
-| method | mAP@10 | share of Exact | query time | speed-up |
-|---|---|---|---|---|
-| Exact | 0.684 | 100% | 6.69 ms | 1.0× |
-| IVFFlat | 0.684 | 100.0% | 1.96 ms | 3.4× |
-| LSH | 0.661 | 96.7% | 2.71 ms | 2.5× |
-| Hypercube | 0.645 | 94.3% | 1.55 ms | 4.3× |
-
-- **IVFFlat** has the best quality/time trade-off: at D = 25000 it reaches the
-  quality of exhaustive search with a 3.4× shorter query time.
-- **Hypercube** is the fastest at D = 25000, with a small loss in quality.
-- The **default values** of the assignment for LSH and Hypercube (w = 0.05) are
-  far too small for our vectors: they give mAP@10 0.37 and 0.22–0.26 on
-  validation. With w ≈ 0.1–0.4 the methods come close to Exact.
-
-## 2. Data and vector representation
-
-### 2.1 Data
-
-- **HPatches**: 116 sequences of 6 images (57 illumination, 59 viewpoint).
-  Split from `split.txt`: 70 train, 23 validation (11 i + 12 v), 23 test
-  (11 i + 12 v). In every sequence image 1 is the query and images 2–6 are the
-  5 relevant images.
-- **MIRFlickr-25K**: the first D images in increasing order, used as
-  non-relevant images (distractors). 15 images have no SIFT descriptor at all
-  (im2009, im2096, im2541, im3090, im4496, im4953, im6046, im13064, im18445,
-  im18976, im19300, im19322, im19593, im21455, im21828) and are replaced by the
-  next one. Because of this, for D = 25000 only 24985 usable images exist and
-  the database has 25100 instead of 25115 images.
-- Database sizes: 1115, 5115, 10115 and 25100 images (115 HPatches + D
-  MIRFlickr).
-
-### 2.2 SIFT descriptors
-
-All images are read in grayscale with OpenCV (4.5.4) and all their SIFT
-descriptors are extracted.
-
-| set | images | descriptors | per image (average) |
-|---|---|---|---|
-| HPatches (all sequences) | 696 | 3 246 831 | ~4 670 |
-| MIRFlickr | 25 000 | 19 200 139 | 768 |
-
-OpenCV's SIFT values are whole numbers 0–255, so they are stored with 1 byte
-per value without any loss. The first extraction of all images took ~22
-minutes. The results are kept in a cache (2.8 GB) and are read in a few
-seconds by later runs.
-
-### 2.3 Vocabulary and vectors
-
-- Up to S = 500 random descriptors are taken from every training image: 206 120
-  descriptors in total from 420 images.
-- k-means (k-means++ initialisation, Lloyd's algorithm) with K = 256 centres.
-  The run reached the limit of 100 iterations (~6.3 s per iteration, 10.3
-  minutes in total). The mean squared error fell from 112 641 (iteration 1) to
-  ~70 550. All clusters have between 301 and 2849 descriptors (none empty).
-- Every image I is represented by x_I = (h_1/n_I, …, h_K/n_I), using all its
-  descriptors. The vectors sum to 1 (error < 10⁻⁷). Queries use on average
-  ~240 of the 256 words, database images ~181.
-- The vectors were checked against an independent computation in Python
-  (numpy): difference < 10⁻⁹.
-
-The whole pipeline uses a fixed seed (1) and the same K centres for all sets.
-
-## 3. Methods
-
-All approximate methods collect candidate vectors and rank them by the true
-Euclidean distance. The time is measured only for the search (from the moment
-x_Q is available until the 10 results are returned), not for building the
-indexes.
-
-- **Exact**: compares the query with every database vector.
-- **LSH** (as in the course slides): h(p) = ⌊(p·v + t)/w⌋ with v ~ N(0,1)^K,
-  t ~ U[0, w). Every table has ID(p) = (Σ r_i h_i(p)) mod M with M = 2³² − 5 and
-  bucket ID(p) mod TableSize, TableSize = n/8. Only the points in the bucket
-  with the same ID are candidates (querying trick). L tables, duplicates
-  removed. An extra optional parameter `-maxcand` (early stop, like the
-  optional "> 10L" of the slides) is off in the experiments.
-- **Hypercube**: d′ = `-kproj` functions h_i and random maps f_i(h_i) ∈ {0, 1}
-  give a vertex of {0,1}^d′. The search checks the query's vertex, then the
-  vertices at Hamming distance 1, 2, … until `-M` points or `-probes` vertices
-  have been checked.
-- **IVFFlat**: k-means (at most 25 iterations) on the database vectors with
-  `-kclusters` clusters (default ⌈√n⌉); search in the `-nprobe` closest
-  clusters.
-- **IVFPQ**: not implemented.
-
-Correctness checks: every approximate method returns exactly the ranking of
-exhaustive search when it checks the whole database (IVFFlat with nprobe =
-kclusters, LSH with a very large w, Hypercube with all vertices or a very large
-w), on validation with D = 1000 and on test with D = 25000. The metrics were
-checked against an independent computation in Python.
-
-## 4. Experimental procedure
-
-1. **Validation**: a grid of values for every method and every D (620 runs in
-   total):
-
-   | method | parameters | settings per D |
-   |---|---|---|
-   | IVFFlat | kclusters ∈ {⌈√n⌉, 2⌈√n⌉}, nprobe ∈ {1, 2, 5, 10, 20} | 10 |
-   | LSH | k ∈ {4, 6, 8}, L ∈ {5, 10, 15}, w ∈ {0.1, 0.15, 0.2, 0.3} | 36 |
-   | Hypercube | kproj ∈ {8, 10, 12, 14}, w ∈ {0.2, 0.3, 0.4}, M ∈ {10%, 20%, 40% of n}, probes ∈ {50, 100, 500} | 108 |
-
-   Hypercube's M is set as a share of the database size, because a fixed M is
-   too large for small D and too small for D = 25000. The values of w follow
-   the rule w ≈ 4 × (average nearest-neighbour distance): the average distance
-   in our database is 0.072 (D = 1000) and 0.067 (D = 25000), i.e.
-   w ≈ 0.27–0.29.
-2. **Selection**: for every method and D, the **fastest** setting with mAP@10
-   ≥ 95% of exhaustive search's mAP@10 on validation. Every method reached the
-   target at every D.
-3. **Test**: every method is run with its chosen parameters. The quality is
-   the same in every run; the time is the average of 3 runs.
-
-Environment: Linux Mint 21.3 (based on Ubuntu 22.04), g++ 11.4 with -O2, 4
-cores. The search runs in a single thread. In a first run, load from other
-applications raised some times by up to 1.5–2×, so the test stage was repeated
-on an idle system. The quality values were identical.
-
-## 5. Chosen parameters
-
-| method | D | parameters | mAP@10 (val) | time (val, ms) | Exact mAP@10 (val) |
+| method | D | mAP@10 before → after | valid H | < 5 px | verification |
 |---|---|---|---|---|---|
-| IVFFlat | 1000 | kclusters 68, nprobe 5 | 0.791 | 0.17 | 0.800 |
-| IVFFlat | 5000 | kclusters 144, nprobe 5 | 0.768 | 0.35 | 0.784 |
-| IVFFlat | 10000 | kclusters 202, nprobe 10 | 0.750 | 1.00 | 0.773 |
-| IVFFlat | 25000 | kclusters 318, nprobe 10 | 0.715 | 1.71 | 0.732 |
-| LSH | 1000 | k 6, L 5, w 0.2 | 0.766 | 0.12 | 0.800 |
-| LSH | 5000 | k 6, L 5, w 0.2 | 0.759 | 0.62 | 0.784 |
-| LSH | 10000 | k 6, L 5, w 0.2 | 0.746 | 1.32 | 0.773 |
-| LSH | 25000 | k 4, L 10, w 0.1 | 0.704 | 2.87 | 0.732 |
-| Hypercube | 1000 | kproj 8, w 0.4, M 446, probes 50 | 0.775 | 0.12 | 0.800 |
-| Hypercube | 5000 | kproj 8, w 0.4, M 2046, probes 500 | 0.763 | 0.54 | 0.784 |
-| Hypercube | 10000 | kproj 12, w 0.4, M 4046, probes 500 | 0.740 | 1.20 | 0.773 |
-| Hypercube | 25000 | kproj 12, w 0.4, M 5023, probes 50 | 0.703 | 1.59 | 0.732 |
+| Exact | 1000 | 0.721 → **0.915** | 0.948 | 0.826 | 53.0 s |
+| Hypercube | 1000 | 0.674 → 0.913 | 0.913 | 0.835 | 52.2 s |
+| IVFPQ | 1000 | 0.670 → 0.871 | 0.904 | 0.791 | 49.5 s |
+| IVFFlat | 1000 | 0.696 → 0.864 | 0.896 | 0.791 | 50.6 s |
+| LSH | 1000 | 0.671 → 0.835 | 0.835 | 0.756 | 50.6 s |
+| Exact | 25000 | 0.684 → 0.793 | 0.817 | 0.765 | 38.8 s |
+| Hypercube | 25000 | 0.645 → 0.809 | 0.809 | 0.765 | 40.2 s |
+| IVFFlat | 25000 | 0.684 → 0.802 | 0.826 | 0.774 | 38.2 s |
+| IVFPQ | 25000 | 0.663 → 0.783 | 0.791 | 0.756 | 33.7 s |
+| LSH | 25000 | 0.661 → 0.783 | 0.783 | 0.748 | 39.4 s |
 
-For IVFFlat, 2⌈√n⌉ clusters were chosen at every D: with more clusters every
-list is shorter. The k-means clusters are very uneven (at D = 25000 with
-⌈√n⌉ = 159 clusters, from 1 to 1416 vectors), and queries often fall into the
-large ones, so a query is compared with a much larger part of the database
-than nprobe / kclusters.
+- Re-ranking improves mAP@10 for **every** method, D and C (up to +0.24).
+  It cannot recover relevant images outside the top C, so a larger C helps:
+  for Exact at D = 1000, mAP@10 after is 0.852 / 0.908 / 0.915 for
+  C = 20 / 50 / 100.
+- The cost is the verification, not the search: the candidates take 0.1–8 ms
+  per query, the verification 12–53 s, of which **≈ 99 %** is SIFT matching
+  and only ≈ 1 % RANSAC. Verification time grows linearly with C.
+- After verification the differences between the search methods become
+  small: they only differ in which relevant images reach the top C.
+- About 75–84 % of the 115 relevant pairs get a homography with corner
+  error < 5 px. The mean corner error required by the assignment is not a
+  robust number: a few wrong but valid homographies (v_there, up to 35 494 px)
+  dominate it (Section 6).
 
-## 6. Results on the test set
+## 2. Method
 
-### 6.1 All metrics
+**Matching.** For every descriptor of the query Q we find its two nearest
+descriptors in the candidate I by brute force (squared Euclidean distance on
+the stored bytes 0–255, in integers). The match is kept when d1 < ρ·d2,
+compared as d1² < ρ²·d2². The inner loop works in blocks of 16 values and
+stops as soon as the partial sum reaches the current second-best distance;
+this gives exactly the same matches (checked against a simple version and
+against OpenCV's BFMatcher on 4 pairs) while about 65 % of the distance
+computations stop early.
 
-| method | D | Recall@5 | Recall@10 | mAP@10 | time (ms) | compared (% of database) | queries < 10 results |
-|---|---|---|---|---|---|---|---|
-| Exact | 1000 | 0.730 | 0.783 | 0.721 | 0.31 | 100 | 0 |
-| IVFFlat | 1000 | 0.704 | 0.748 | 0.696 | 0.13 | 38.3 | 0 |
-| LSH | 1000 | 0.670 | 0.722 | 0.671 | 0.13 | 39.8 | 1 |
-| Hypercube | 1000 | 0.678 | 0.730 | 0.674 | 0.11 | 40.0 | 0 |
-| Exact | 5000 | 0.687 | 0.757 | 0.696 | 1.38 | 100 | 0 |
-| IVFFlat | 5000 | 0.652 | 0.722 | 0.662 | 0.30 | 17.6 | 0 |
-| LSH | 5000 | 0.661 | 0.713 | 0.666 | 0.61 | 39.7 | 0 |
-| Hypercube | 5000 | 0.661 | 0.722 | 0.664 | 0.54 | 40.0 | 0 |
-| Exact | 10000 | 0.687 | 0.748 | 0.692 | 2.70 | 100 | 0 |
-| IVFFlat | 10000 | 0.678 | 0.739 | 0.683 | 1.07 | 27.4 | 0 |
-| LSH | 10000 | 0.661 | 0.704 | 0.664 | 1.33 | 38.9 | 0 |
-| Hypercube | 10000 | 0.670 | 0.730 | 0.676 | 1.18 | 40.0 | 0 |
-| Exact | 25000 | 0.670 | 0.730 | 0.684 | 6.69 | 100 | 0 |
-| IVFFlat | 25000 | 0.670 | 0.730 | 0.684 | 1.96 | 18.8 | 0 |
-| LSH | 25000 | 0.652 | 0.704 | 0.661 | 2.71 | 27.3 | 0 |
-| Hypercube | 25000 | 0.626 | 0.696 | 0.645 | 1.55 | 20.0 | 0 |
+**Homography.** Normalized DLT: in each image the points are moved to their
+centroid and scaled to mean distance √2 (matrices T, T′); every match gives 2
+rows of A (2m × 9); h is the right singular vector of the smallest singular
+value of A, from our own one-sided Jacobi SVD (A itself, not AᵀA, so the
+condition number is not squared); H = T′⁻¹HₙT, scaled so H₃₃ = 1. On the
+ground-truth pair v_bird 1→2 the DLT recovers the corners within 10⁻⁶ px
+from 4 or 50 exact points, and 10 000 random 4-point fits all succeed.
 
-### 6.2 Compared with exhaustive search
+**RANSAC.** Each trial draws 4 different matches. Mandatory checks on the
+sample, in Q and in I: repeated points (< 1 px), collinear triples (sine of
+the angle < 0.01) and folded quadruples (a triangle changes orientation).
+Every H must be finite, numerically invertible (|det H| ≥ 10⁻¹²‖H‖³), keep
+the orientation (det(H)·H₃₃ > 0), and not be almost singular (σmin/σmax ≥
+10⁻³ after rescaling pixels to units of 1000 px). Projections with a
+denominator near 0 give an infinite error. Inliers have reprojection error
+< τ; the best hypothesis has the most inliers, on a tie the smaller median
+error. With `-adaptive 1` the limit becomes min(Tmax, ⌈log(1−p)/log(1−ŵ⁴)⌉),
+ŵ = inliers/M (ŵ = 0 keeps Tmax, ŵ = 1 stops). Finally a refit on all
+inliers and a re-check of all M matches. A result is valid with ≥ 4 final
+inliers that contain 4 different points in each image; without this last
+check, wrong matches of many query keypoints to the same 1–4 keypoints of a
+distractor gave collapsed "valid" homographies.
 
-| D | IVFFlat | LSH | Hypercube |
+**Re-ranking.** By final inliers (descending), then median error, then the
+original rank; images without a valid H get 0 inliers and keep their
+original order at the end. For comparison the program also ranks by the
+number of accepted matches (stdout only, as announced).
+
+**Timing.** Candidate time and verification time (matching, RANSAC,
+sorting) are measured separately in ms per query; reading images, SIFT,
+BoVW, vectors and index are not timed. To make the 120 required runs
+feasible (≈ 20 h of matching on our machine, an i5-2500), two exact
+shortcuts were used:
+
+- *C prefix*: the top 20 and top 50 are the first 20 and 50 of the top 100,
+  and RANSAC of the k-th candidate of query q uses its own random stream
+  seeded with (seed, q, k). So one run with C = 100 gives exactly the
+  results of the runs with C = 20 and 50 (checked byte by byte; only the
+  measured times differ by noise). The verification time of each C is the
+  sum over its first C candidates.
+- *Match cache*: the two nearest neighbors of every query descriptor do not
+  depend on the method, D, C, ρ, τ or T. They are stored per (query, image)
+  pair together with the matching time measured when they were computed;
+  later runs report this stored time plus the live ratio test, RANSAC and
+  sorting. Results with and without the cache are identical.
+
+## 3. Experimental setup
+
+- **Data**: HPatches with the split of the assignment (70 train / 23
+  validation / 23 test sequences); queries are image 1 of each sequence, the
+  database images 2–6 of the sequences of the set plus D MIRFlickr images
+  (at D = 25000, 15 images without SIFT descriptors are skipped).
+- **Search methods**: the final parameters of assignment 1 for every D
+  (e.g. IVFFlat at D = 25000: 318 clusters, nprobe 10).
+- **Grid**: 5 methods × 4 D × 3 C × 2 sets, plus parameter sweeps on
+  validation with Exact, D = 1000, C = 50.
+- **Queries with fewer than C candidates**: only LSH, 1–2 queries on test
+  (e.g. 2 at D = 1000, C = 100); all other runs returned C candidates.
+
+## 4. Choice of parameters (validation)
+
+Exact, D = 1000, C = 50, p = 0.99. Matching takes 27.7 s per query for all
+settings; the last column is the ratio test + RANSAC.
+
+| setting | mAP@10 after | valid | < 5 px | corner px | RANSAC ms |
+|---|---|---|---|---|---|
+| ρ 0.8, τ 3, Tmax 2000 (default) | 0.913 | 0.913 | 0.722 | 3.26 | 259 |
+| ρ 0.7 | 0.913 | 0.913 | 0.687 | 4.87 | 160 |
+| ρ 0.75 | 0.913 | 0.913 | 0.722 | 3.47 | 218 |
+| ρ 0.85 | 0.893 | 0.896 | 0.678 | 15.82 | 306 |
+| τ 1 | 0.912 | 0.913 | 0.652 | 5.78 | 288 |
+| τ 2 | 0.913 | 0.913 | 0.722 | 3.88 | 259 |
+| **τ 5** | 0.913 | 0.913 | **0.765** | **2.81** | 259 |
+| Tmax 500 | 0.892 | 0.896 | 0.687 | 10.35 | 81 |
+| Tmax 1000 | 0.904 | 0.904 | 0.696 | 3.66 | 163 |
+| Tmax 5000 | 0.913 | 0.913 | 0.722 | 3.23 | 597 |
+| adaptive 0, Tmax 2000 | 0.913 | 0.913 | 0.783 | 2.73 | 697 |
+
+- **ρ**: a stricter ratio (0.7) removes matches and makes RANSAC faster, but
+  leaves too few correct matches on hard pairs (lower accuracy); 0.85 lets in
+  so many wrong matches that some relevant pairs fail. ρ = 0.8 is the best
+  compromise.
+- **τ**: τ = 1 is too strict for the SIFT localization error (fewer inliers,
+  worse refit); τ = 5 gives the most accurate homographies (76.5 % < 5 px)
+  at the same mAP and time. Chosen: **τ = 5**.
+- **Tmax**: below 2000 RANSAC misses the correct model on hard pairs (mAP
+  0.892 at Tmax = 500); above 2000 nothing improves, only time.
+- **adaptive**: with p = 0.99 the adaptive stop ends as soon as one
+  all-inlier sample is likely; running all Tmax trials finds slightly
+  better models (78 % < 5 px) for 2.7× the RANSAC time. Since the
+  assignment fixes p and studies ρ, τ, Tmax, the default (adaptive on) is
+  kept; on test, adaptive off was not consistently better (e.g. Exact,
+  D = 25000, C = 100: 0.739 vs 0.765 < 5 px).
+- The ranking by matches is almost as good as the ranking by inliers
+  (validation: 0.896 vs 0.913 at C = 50; 0.932 vs 0.964 at C = 100). RANSAC
+  helps mostly where a distractor has many matches but no consistent
+  geometry.
+
+## 5. Results on the test set
+
+mAP@10 before / by matches / after, Exact (left) and IVFFlat (right):
+
+| D | C | Exact | IVFFlat |
 |---|---|---|---|
-| 1000 | 96.5%, 2.4× | 93.1%, 2.4× | 93.5%, 2.7× |
-| 5000 | 95.1%, 4.6× | 95.7%, 2.2× | 95.4%, 2.6× |
-| 10000 | 98.7%, 2.5× | 96.1%, 2.0× | 97.7%, 2.3× |
-| 25000 | 100.0%, 3.4× | 96.7%, 2.5× | 94.3%, 4.3× |
+| 1000 | 20 | 0.721 / 0.844 / 0.852 | 0.696 / 0.800 / 0.813 |
+| 1000 | 50 | 0.721 / 0.907 / 0.908 | 0.696 / 0.863 / 0.864 |
+| 1000 | 100 | 0.721 / 0.911 / 0.915 | 0.696 / 0.859 / 0.864 |
+| 5000 | 100 | 0.696 / 0.889 / 0.890 | 0.662 / 0.837 / 0.838 |
+| 10000 | 100 | 0.692 / 0.863 / 0.861 | 0.683 / 0.854 / 0.852 |
+| 25000 | 20 | 0.684 / 0.756 / 0.754 | 0.684 / 0.756 / 0.754 |
+| 25000 | 50 | 0.684 / 0.786 / 0.786 | 0.684 / 0.786 / 0.786 |
+| 25000 | 100 | 0.684 / 0.792 / 0.793 | 0.684 / 0.802 / 0.802 |
 
-(mAP@10 as a share of Exact's, and the speed-up of the query time.)
+- **Effect of C**: the gain grows with C because more relevant images enter
+  the list (Recall@10 after ≤ Recall@C before). From C = 50 to 100 the gain
+  is small at D = 1000 (most relevant images are already in the top 50) but
+  larger at D = 5000–10000.
+- **Effect of D**: with more distractors fewer relevant images reach the top
+  C, so the result after re-ranking drops (0.915 → 0.793 for Exact).
+- **Methods**: Exact and Hypercube give the best results at D = 1000; at
+  D = 25000 all methods end between 0.78 and 0.81. A worse search method
+  loses a little at verification, but much less than before (e.g. LSH at
+  D = 25000 is at 99 % of Exact after re-ranking).
+- **Illumination vs viewpoint** (Exact, C = 100): illumination 0.695 → 0.946
+  (D = 1000) and 0.678 → 0.782 (D = 25000); viewpoint 0.745 → 0.887 and
+  0.689 → 0.804. Illumination sequences gain more at small D: their images
+  are geometrically identical, so the homography is almost the identity and
+  RANSAC finds hundreds of inliers. Viewpoint pairs with strong perspective
+  get fewer matches.
+- **Times of the two stages** (Exact, D = 1000, C = 100, per query):
+  candidates 0.39 ms; verification 53.0 s = matching 52.5 s + RANSAC 0.54 s.
+  At D = 25000 the verification is shorter (38.8 s) because more candidates
+  are small MIRFlickr images instead of large HPatches images.
 
-![mAP@10 on the test set per D](results/plots/test_map_by_d.png)
+## 6. Homography accuracy
 
-![Query time on the test set per D](results/plots/test_time_by_d.png)
+| method | D = 1000 valid / < 5 px | D = 25000 valid / < 5 px |
+|---|---|---|
+| Exact | 0.948 / 0.826 | 0.817 / 0.765 |
+| Hypercube | 0.913 / 0.835 | 0.809 / 0.765 |
+| IVFFlat | 0.896 / 0.791 | 0.826 / 0.774 |
+| IVFPQ | 0.904 / 0.791 | 0.791 / 0.756 |
+| LSH | 0.835 / 0.756 | 0.783 / 0.748 |
 
-### 6.3 Observations
+(test, C = 100, out of 115 pairs.) The valid rate is limited mostly by
+retrieval: a relevant image outside the top C counts as a failure. Of the
+valid estimates, 87–96 % are accurate.
 
-- **Quality and database size.** With more distractors the mAP@10 of
-  exhaustive search drops only slightly (0.721 → 0.684 from D = 1000 to
-  25000): most relevant images stay in the first 10 places. The small
-  fluctuations of the approximate methods (e.g. IVFFlat at D = 5000) come from
-  different chosen parameters per D and from the small number of queries (23):
-  one query can change the mAP by up to ~0.04.
-- **Time and database size.** The time of exhaustive search grows linearly
-  with n. The approximate methods compare a roughly constant share of the
-  database, so they also grow linearly, but with a smaller slope.
-- **A small database.** The database is small (≤ 25100 vectors of dimension
-  256), so even exhaustive search needs only ~7 ms. The approximate methods
-  have their own overhead (hashing, finding vertices or centroids, scattered
-  memory access), so they only win when they compare a small share of the
-  database. On validation, LSH settings that compare more than ~80% of the
-  database are slower than Exact.
-- **From validation to test.** mAP@10 on test is lower than on validation for
-  every method, Exact included (e.g. 0.732 → 0.684 at D = 25000): the test
-  queries are harder. The ratio to Exact stays close to the 95% target
-  (94.3%–100% at D = 25000).
+**The mean corner error.** At D = 1000 the mean corner error is 351 px
+(Exact), 371 px (IVFFlat) and 387 px (IVFPQ), at D = 25000 1.8–27 px, while
+the large majority of the estimates are below 5 px. The reason is a handful
+of homographies that satisfy every validity condition but are wrong: in
+v_there 1→6 a corner is mapped 35 494 px away from the ground truth, and
+1→3/4/5 are hundreds to thousands of pixels off. One such pair among ~100
+valid ones moves the mean by hundreds of pixels. It also depends on the
+random stream: on test, Exact, D = 10000, C = 50, three different RANSAC
+streams gave means of 30, 32 and 453 px with the same rates. The rates
+(valid, < 5 px) are therefore the reliable measures of accuracy; the mean
+should be read together with them.
 
-## 7. Quality against time
+## 7. Successful and failed verification
 
-The figures show all validation settings for D = 25000 and D = 1000. The ring
-marks the chosen setting of each method, the dashed line the 95% target.
+**Success: i_village (test, Exact, D = 1000).** Before re-ranking only one
+relevant image is in the top 10 (AP@10 0.10); dirtywall and indiana images
+look similar in the BoVW space. After re-ranking all five i_village images
+are at ranks 1–5 with 455 / 90 / 83 / 75 / 73 inliers and median errors
+0.35–0.67 px (AP@10 1.00); the best distractor has 9 inliers. Similar:
+v_soldiers (AP@10 0.24 → 1.00, 75–195 inliers) and i_bologna (0.33 → 1.00).
 
-![Quality against time, validation, D = 25000](results/plots/validation_tradeoff_D25000.png)
+**Failure: v_there (test).** A strong viewpoint change. Only v_there/2
+gets many inliers (199). Images 3–6 get few correct matches; RANSAC then
+finds a homography with only a few inliers that fit almost perfectly
+(e.g. v_there/3 at D = 10000: 9 inliers, median error 0.0005 px) because
+they lie in a small region, and it extrapolates far wrong at the corners.
+Meanwhile distractors reach 11–14 inliers, so re-ranking pushes the
+relevant images down: AP@10 drops from 0.64 to 0.24.
+This is the typical failure of inlier counting: a small number of
+consistent wrong matches is not distinguishable from a small number of
+correct ones.
 
-![Quality against time, validation, D = 1000](results/plots/validation_tradeoff_D1000.png)
+**Failure: i_nuts (validation).** No relevant image in the top 10 before or
+after re-ranking (Exact, D = 1000, C = 50): its relevant images are not
+among the candidates, so re-ranking cannot help. With C = 100 two of them
+enter the list and re-ranking moves both into the top 10, which shows the
+value of a larger C. Even when RANSAC is forced
+on its five relevant pairs (test program), the estimates have corner errors
+of 183–349 px for three of them: few and repetitive matches on a textured
+surface.
 
-- At D = 25000 the best IVFFlat and Hypercube settings reach the target in
-  ~1.6–1.7 ms, LSH in ~2.9 ms. LSH needs more comparisons for the same
-  quality.
-- Settings with a very short time (< 1 ms) lose a lot of quality (mAP@10
-  0.3–0.67): they only compare the very closest images.
-- At D = 1000 all methods are below 0.35 ms; the time differences are in the
-  order of 0.1 ms.
+## 8. Conclusions
 
-## 8. Illumination and viewpoint
-
-mAP@10 on test, separately for the 11 illumination and the 12 viewpoint
-sequences:
-
-| method | D = 1000 illum. | D = 1000 viewp. | D = 25000 illum. | D = 25000 viewp. |
-|---|---|---|---|---|
-| Exact | 0.695 | 0.745 | 0.678 | 0.689 |
-| IVFFlat | 0.646 | 0.741 | 0.678 | 0.689 |
-| LSH | 0.649 | 0.692 | 0.631 | 0.689 |
-| Hypercube | 0.698 | 0.653 | 0.611 | 0.676 |
-
-- For exhaustive search the viewpoint sequences are slightly easier at every
-  D (also on validation: 0.757 against 0.839 for D = 1000).
-- At D = 25000 the approximate methods lose more on the illumination
-  sequences (e.g. Hypercube: 0.611 against Exact's 0.678, while on viewpoint
-  0.676 against 0.689). At D = 1000 the picture is mixed: IVFFlat loses on
-  illumination, Hypercube on viewpoint.
-- With 11–12 queries per group the differences are small in absolute numbers
-  of queries and should be read with care.
-
-## 9. Queries with fewer than 10 results
-
-- Only LSH ever returns fewer than 10 results: in 29 of the 144 validation runs
-  (74 queries in total), all with k ≥ 6 and w ≤ 0.2, where the buckets are very
-  small, and more often at small D (fewer distractors to fill the places).
-  IVFFlat and Hypercube always found enough candidates.
-- On test: 1 query (LSH, D = 1000).
-- With the default values of the assignment (validation, D = 1000): 7 queries
-  for LSH and 2 for Hypercube with fewer than 10 results. The missing places
-  are written as `Rank-k: -` and count as not relevant.
-
-## 10. Default values of the assignment
-
-| method | D | defaults | mAP@10 (val) | chosen setting (val) |
-|---|---|---|---|---|
-| LSH | 1000 | k 4, L 5, w 0.05 | 0.374 | 0.766 |
-| LSH | 25000 | k 4, L 5, w 0.05 | 0.374 | 0.704 |
-| Hypercube | 1000 | kproj 10, w 0.05, M 500, probes 10 | 0.261 | 0.775 |
-| Hypercube | 25000 | kproj 10, w 0.05, M 500, probes 10 | 0.222 | 0.703 |
-| IVFFlat | 1000 | kclusters ⌈√n⌉ = 34, nprobe 5 | 0.800 | 0.791 |
-| IVFFlat | 25000 | kclusters ⌈√n⌉ = 159, nprobe 5 | 0.692 | 0.715 |
-
-The vectors sum to 1 and the distances between them are around 0.07, so with
-w = 0.05 the cells are very narrow: even two photos of the same scene rarely
-share a bucket or a vertex, and the methods find almost only the single
-closest image. With w ≈ 4 × (average nearest-neighbour distance) ≈ 0.27–0.29
-the methods work as expected. IVFFlat already works well with its defaults (at
-D = 1000 it checks ~69% of the database). There, the chosen setting has a
-slightly lower mAP@10 than the default, because the selection rule asks for
-the fastest setting above the target (0.17 ms against 0.21 ms), not the most
-accurate one.
-
-With LSH's early stop (`-maxcand`, validation, D = 25000, k 6, L 10, w 0.2)
-mAP@10 drops from 0.732 (no limit, 5.6 ms) to 0.619 with 1000 candidates
-(0.33 ms) and to 0.554 with 100 = 10L candidates (0.05 ms). It is a simple
-speed/quality knob, but for the same number of comparisons a smaller w without
-a limit usually gives better quality: the limit keeps the first candidates
-found, not the closest ones.
-
-## 11. Index build time
-
-Not part of the query time (test, chosen parameters):
-
-| method | D = 1000 | D = 5000 | D = 10000 | D = 25000 |
-|---|---|---|---|---|
-| IVFFlat (k-means) | 0.48 s | 4.6 s | 12.7 s | 49.5 s |
-| LSH | 0.01 s | 0.04 s | 0.09 s | 0.28 s |
-| Hypercube | < 0.01 s | 0.01 s | 0.04 s | 0.09 s |
-
-IVFFlat is faster to search but takes much longer to build (k-means on the
-whole database). LSH and Hypercube are built almost instantly.
-
-## 12. Conclusions
-
-1. All three approximate methods reach ~93–100% of the quality of exhaustive
-   search with a 2–4.6× shorter query time.
-2. **IVFFlat** has the best quality/time trade-off at most D and the same
-   quality as Exact at D = 25000, at the cost of the longest build time.
-3. **Hypercube** is the fastest at D = 25000 and is built instantly, with a
-   ~6% loss in mAP@10.
-4. **LSH** has the weakest quality/time trade-off, because of its cost per
-   candidate (L·k projections, many buckets), and it is the only method that
-   sometimes returns fewer than 10 results.
-5. The parameters must match the scale of the data: w has to be compared with
-   the distances between the vectors, and Hypercube's M has to grow with the
-   database size.
-6. Because the database is small, the speed-up is moderate. On larger
-   databases the approximate methods would have a bigger advantage.
-
-## Appendix: reproduction
-
-```bash
-make
-./run_experiments.sh          # validation, selection, test (~15 min with a full cache)
-python3 make_plots.py         # figures in results/plots/
-```
-
-The results are in `results/experiments/`: `validation.csv`, `chosen.csv`,
-`test.csv`, `summary.md` and the output file of every run. A first run without
-a cache needs an extra ~45 minutes (SIFT, vocabulary, vectors).
+Geometric verification turns an approximate BoVW search into a precise one:
+mAP@10 rises by 0.07–0.24 for every method, and after verification the
+choice of the search method matters much less than before. The price is
+time: brute-force SIFT matching of a query against C candidates costs
+12–53 s, three to five orders of magnitude more than the candidate search,
+while RANSAC itself is cheap (≈ 1 %). So C is the main quality/time knob;
+C = 50 gives most of the gain at two thirds of the cost of C = 100 at
+small D. For the
+homographies, τ = 5 px and Tmax = 2000 gave the most accurate results;
+the remaining errors come from strong viewpoint changes, where a few
+consistent wrong matches are accepted as a valid but wrong homography.

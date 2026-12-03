@@ -1,0 +1,7 @@
+obj/
+obj_debug/
+search
+search_debug
+cache/
+output/
+*.log

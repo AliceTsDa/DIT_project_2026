@@ -24,6 +24,10 @@
 # anywhere.
 cd "$(dirname "$0")" || exit 1
 
+# Decimal point, not comma: with a Greek locale awk reads "0.7695" as 0 and
+# prints "0,5760", which breaks the selection and the CSV files.
+export LC_ALL=C
+
 STAGE=${1:-all}
 
 VOCAB=256

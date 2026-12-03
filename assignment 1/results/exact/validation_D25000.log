@@ -1,0 +1,60 @@
+Parameters:
+  -hp     datasets/hpatches-sequences-release
+  -mir    datasets/mirflickr
+  -split  split.txt
+  -o      results/exact/validation_D25000.txt
+  -set    validation
+  -cache  cache
+  -vocab  256
+  -S      500
+  -D      25000
+  -seed   1
+  method  exact
+
+Vocabulary (K = 256, S = 500, seed = 1):
+  vocabulary loaded from cache/vocab/vocab_K256_S500_seed1.bin
+  256 centers, time 0.0 s
+
+Image vectors (set validation, D = 25000):
+  ... MIRFlickr image 1000, 0 s
+  ... MIRFlickr image 2000, 0 s
+  ... MIRFlickr image 3000, 0 s
+  ... MIRFlickr image 4000, 0 s
+  ... MIRFlickr image 5000, 0 s
+  ... MIRFlickr image 6000, 0 s
+  ... MIRFlickr image 7000, 0 s
+  ... MIRFlickr image 8000, 0 s
+  ... MIRFlickr image 9000, 0 s
+  ... MIRFlickr image 10000, 0 s
+  ... MIRFlickr image 11000, 0 s
+  ... MIRFlickr image 12000, 0 s
+  ... MIRFlickr image 13000, 0 s
+  ... MIRFlickr image 14000, 0 s
+  ... MIRFlickr image 15000, 0 s
+  ... MIRFlickr image 16000, 0 s
+  ... MIRFlickr image 17000, 0 s
+  ... MIRFlickr image 18000, 0 s
+  ... MIRFlickr image 19000, 0 s
+  ... MIRFlickr image 20000, 0 s
+  ... MIRFlickr image 21000, 0 s
+  ... MIRFlickr image 22000, 0 s
+  ... MIRFlickr image 23000, 0 s
+  ... MIRFlickr image 24000, 0 s
+  ... MIRFlickr image 25000, 0 s
+Warning: only 24985 usable MIRFlickr images exist, asked for 25000
+  queries:  23
+  database: 25100 images (115 HPatches + 24985 MIRFlickr)
+  MIRFlickr images skipped (no descriptors): 15
+  vectors read from cache: 25138, computed now: 0, time 0.2 s
+  queries       23 vectors: |sum - 1| <= 2.9e-08, negative values 0, non-zero words avg 246.0 (min 191, max 256)
+  database   25100 vectors: |sum - 1| <= 5.8e-08, negative values 0, non-zero words avg 181.0 (min 1, max 256)
+
+Exact Search:
+  index built in 0.00 s
+  results written to results/exact/validation_D25000.txt
+
+  group         queries   Recall@5  Recall@10   mAP@10  time (ms) < 10 results
+  all                23     0.7217     0.7565   0.7296     6.4542            0
+  illumination       11     0.6545     0.6909   0.6601     6.4762            0
+  viewpoint          12     0.7833     0.8167   0.7933     6.4340            0
+  compared vectors per query: 25100.0 of 25100 (100.0%)

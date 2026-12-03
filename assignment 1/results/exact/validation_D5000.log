@@ -1,0 +1,39 @@
+Parameters:
+  -hp     datasets/hpatches-sequences-release
+  -mir    datasets/mirflickr
+  -split  split.txt
+  -o      results/exact/validation_D5000.txt
+  -set    validation
+  -cache  cache
+  -vocab  256
+  -S      500
+  -D      5000
+  -seed   1
+  method  exact
+
+Vocabulary (K = 256, S = 500, seed = 1):
+  vocabulary loaded from cache/vocab/vocab_K256_S500_seed1.bin
+  256 centers, time 0.0 s
+
+Image vectors (set validation, D = 5000):
+  ... MIRFlickr image 1000, 0 s
+  ... MIRFlickr image 2000, 0 s
+  ... MIRFlickr image 3000, 0 s
+  ... MIRFlickr image 4000, 0 s
+  ... MIRFlickr image 5000, 0 s
+  queries:  23
+  database: 5115 images (115 HPatches + 5000 MIRFlickr)
+  MIRFlickr images skipped (no descriptors): 6
+  vectors read from cache: 5144, computed now: 0, time 0.1 s
+  queries       23 vectors: |sum - 1| <= 2.9e-08, negative values 0, non-zero words avg 246.0 (min 191, max 256)
+  database    5115 vectors: |sum - 1| <= 5.4e-08, negative values 0, non-zero words avg 181.5 (min 1, max 256)
+
+Exact Search:
+  index built in 0.00 s
+  results written to results/exact/validation_D5000.txt
+
+  group         queries   Recall@5  Recall@10   mAP@10  time (ms) < 10 results
+  all                23     0.7304     0.7913   0.7532     1.8717            0
+  illumination       11     0.6727     0.7455   0.6965     2.3138            0
+  viewpoint          12     0.7833     0.8333   0.8051     1.4664            0
+  compared vectors per query: 5115.0 of 5115 (100.0%)

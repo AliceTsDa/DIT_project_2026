@@ -3,7 +3,7 @@
 # assignment (1000, 5000, 10000, 25000) and prints one summary table.
 #
 # Each search method uses the parameters chosen for it in assignment 1
-# (results/experiments/chosen.csv). There, IVFPQ used kclusters 0 for
+# (assignment1/code/results/experiments/chosen.csv). There, IVFPQ used kclusters 0 for
 # D = 10000 and 25000, meaning ceil(sqrt(n)). verify needs -kclusters, so
 # the actual numbers are written below: n = 10115 -> 101, n = 25100 -> 159.
 #

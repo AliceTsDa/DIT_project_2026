@@ -53,12 +53,12 @@ Exact     & 1000  & 0.721 \ra\ \textbf{0.915} & 0.948 & 0.826 & 53.0\,s \\
 Hypercube & 1000  & 0.674 \ra\ 0.913 & 0.913 & 0.835 & 52.2\,s \\
 IVFPQ     & 1000  & 0.670 \ra\ 0.871 & 0.904 & 0.791 & 49.5\,s \\
 IVFFlat   & 1000  & 0.696 \ra\ 0.864 & 0.896 & 0.791 & 50.6\,s \\
-LSH       & 1000  & 0.671 \ra\ 0.835 & 0.835 & 0.756 & 50.6\,s \\
+LSH       & 1000  & 0.671 \ra\ 0.835 & 0.835 & 0.757 & 50.6\,s \\
 \midrule
 Exact     & 25000 & 0.684 \ra\ 0.793 & 0.817 & 0.765 & 38.8\,s \\
 Hypercube & 25000 & 0.645 \ra\ 0.809 & 0.809 & 0.765 & 40.2\,s \\
 IVFFlat   & 25000 & 0.684 \ra\ 0.802 & 0.826 & 0.774 & 38.2\,s \\
-IVFPQ     & 25000 & 0.663 \ra\ 0.783 & 0.791 & 0.756 & 33.7\,s \\
+IVFPQ     & 25000 & 0.663 \ra\ 0.783 & 0.791 & 0.757 & 33.7\,s \\
 LSH       & 25000 & 0.661 \ra\ 0.783 & 0.783 & 0.748 & 39.4\,s \\
 \bottomrule
 \end{tabular}
@@ -150,7 +150,7 @@ shortcuts were used:
 \item \textbf{Data}: HPatches with the split of the assignment (70 train /
   23 validation / 23 test sequences); queries are image 1 of each sequence,
   the database images 2--6 of the sequences of the set plus $D$ MIRFlickr
-  images (at $D=25000$, 15 images without SIFT descriptors are skipped).
+  images (at $D=25000$, 15 images without SIFT descriptors are skipped, so 24985 are used).
 \item \textbf{Search methods}: the final parameters of assignment~1 for
   every $D$ (e.g.\ IVFFlat at $D=25000$: 318 clusters, nprobe 10).
 \item \textbf{Grid}: 5 methods $\times$ 4 $D$ $\times$ 3 $C$ $\times$ 2 sets,
@@ -227,12 +227,12 @@ Table~\ref{tab:sweep} shows the sweeps.
 \toprule
 $D$ & $C$ & Exact & IVFFlat \\
 \midrule
-1000  & 20  & 0.721 / 0.844 / 0.852 & 0.696 / 0.800 / 0.813 \\
+1000  & 20  & 0.721 / 0.843 / 0.852 & 0.696 / 0.800 / 0.813 \\
 1000  & 50  & 0.721 / 0.907 / 0.908 & 0.696 / 0.863 / 0.864 \\
 1000  & 100 & 0.721 / 0.911 / 0.915 & 0.696 / 0.859 / 0.864 \\
 5000  & 100 & 0.696 / 0.889 / 0.890 & 0.662 / 0.837 / 0.838 \\
 10000 & 100 & 0.692 / 0.863 / 0.861 & 0.683 / 0.854 / 0.852 \\
-25000 & 20  & 0.684 / 0.756 / 0.754 & 0.684 / 0.756 / 0.754 \\
+25000 & 20  & 0.684 / 0.757 / 0.754 & 0.684 / 0.757 / 0.754 \\
 25000 & 50  & 0.684 / 0.786 / 0.786 & 0.684 / 0.786 / 0.786 \\
 25000 & 100 & 0.684 / 0.792 / 0.793 & 0.684 / 0.802 / 0.802 \\
 \bottomrule
@@ -281,8 +281,8 @@ method & $D=1000$ & $D=25000$ \\
 Exact     & 0.948 / 0.826 & 0.817 / 0.765 \\
 Hypercube & 0.913 / 0.835 & 0.809 / 0.765 \\
 IVFFlat   & 0.896 / 0.791 & 0.826 / 0.774 \\
-IVFPQ     & 0.904 / 0.791 & 0.791 / 0.756 \\
-LSH       & 0.835 / 0.756 & 0.783 / 0.748 \\
+IVFPQ     & 0.904 / 0.791 & 0.791 / 0.757 \\
+LSH       & 0.835 / 0.757 & 0.783 / 0.748 \\
 \bottomrule
 \end{tabular}
 \end{table}

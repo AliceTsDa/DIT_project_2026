@@ -22,11 +22,11 @@ Main results (test set, C = 100):
 | Hypercube | 1000 | 0.674 → 0.913 | 0.913 | 0.835 | 52.2 s |
 | IVFPQ | 1000 | 0.670 → 0.871 | 0.904 | 0.791 | 49.5 s |
 | IVFFlat | 1000 | 0.696 → 0.864 | 0.896 | 0.791 | 50.6 s |
-| LSH | 1000 | 0.671 → 0.835 | 0.835 | 0.756 | 50.6 s |
+| LSH | 1000 | 0.671 → 0.835 | 0.835 | 0.757 | 50.6 s |
 | Exact | 25000 | 0.684 → 0.793 | 0.817 | 0.765 | 38.8 s |
 | Hypercube | 25000 | 0.645 → 0.809 | 0.809 | 0.765 | 40.2 s |
 | IVFFlat | 25000 | 0.684 → 0.802 | 0.826 | 0.774 | 38.2 s |
-| IVFPQ | 25000 | 0.663 → 0.783 | 0.791 | 0.756 | 33.7 s |
+| IVFPQ | 25000 | 0.663 → 0.783 | 0.791 | 0.757 | 33.7 s |
 | LSH | 25000 | 0.661 → 0.783 | 0.783 | 0.748 | 39.4 s |
 
 - Re-ranking improves mAP@10 for **every** method, D and C (up to +0.24).
@@ -105,7 +105,7 @@ shortcuts were used:
 - **Data**: HPatches with the split of the assignment (70 train / 23
   validation / 23 test sequences); queries are image 1 of each sequence, the
   database images 2–6 of the sequences of the set plus D MIRFlickr images
-  (at D = 25000, 15 images without SIFT descriptors are skipped).
+  (at D = 25000, 15 images without SIFT descriptors are skipped, so 24985 are used).
 - **Search methods**: the final parameters of assignment 1 for every D
   (e.g. IVFFlat at D = 25000: 318 clusters, nprobe 10).
 - **Grid**: 5 methods × 4 D × 3 C × 2 sets, plus parameter sweeps on
@@ -158,12 +158,12 @@ mAP@10 before / by matches / after, Exact (left) and IVFFlat (right):
 
 | D | C | Exact | IVFFlat |
 |---|---|---|---|
-| 1000 | 20 | 0.721 / 0.844 / 0.852 | 0.696 / 0.800 / 0.813 |
+| 1000 | 20 | 0.721 / 0.843 / 0.852 | 0.696 / 0.800 / 0.813 |
 | 1000 | 50 | 0.721 / 0.907 / 0.908 | 0.696 / 0.863 / 0.864 |
 | 1000 | 100 | 0.721 / 0.911 / 0.915 | 0.696 / 0.859 / 0.864 |
 | 5000 | 100 | 0.696 / 0.889 / 0.890 | 0.662 / 0.837 / 0.838 |
 | 10000 | 100 | 0.692 / 0.863 / 0.861 | 0.683 / 0.854 / 0.852 |
-| 25000 | 20 | 0.684 / 0.756 / 0.754 | 0.684 / 0.756 / 0.754 |
+| 25000 | 20 | 0.684 / 0.757 / 0.754 | 0.684 / 0.757 / 0.754 |
 | 25000 | 50 | 0.684 / 0.786 / 0.786 | 0.684 / 0.786 / 0.786 |
 | 25000 | 100 | 0.684 / 0.792 / 0.793 | 0.684 / 0.802 / 0.802 |
 
@@ -195,8 +195,8 @@ mAP@10 before / by matches / after, Exact (left) and IVFFlat (right):
 | Exact | 0.948 / 0.826 | 0.817 / 0.765 |
 | Hypercube | 0.913 / 0.835 | 0.809 / 0.765 |
 | IVFFlat | 0.896 / 0.791 | 0.826 / 0.774 |
-| IVFPQ | 0.904 / 0.791 | 0.791 / 0.756 |
-| LSH | 0.835 / 0.756 | 0.783 / 0.748 |
+| IVFPQ | 0.904 / 0.791 | 0.791 / 0.757 |
+| LSH | 0.835 / 0.757 | 0.783 / 0.748 |
 
 (test, C = 100, out of 115 pairs.) The valid rate is limited mostly by
 retrieval: a relevant image outside the top C counts as a failure. Of the

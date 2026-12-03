@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prints the number of SIFT descriptors of every file in the cache.
+# Prints the number of SIFT keypoints (descriptors) of every file in the cache.
 #
 # Usage: ./cache_counts.sh [cache_dir]     (default: cache)
 #

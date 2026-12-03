@@ -29,7 +29,7 @@ bool SiftExtractor::extract(const string& imagePath, DescriptorSet& result) {
             float value = descriptors.at<float>(i, j);
             one[j] = (unsigned char)(value + 0.5f);
         }
-        result.add(one);
+        result.add(one, keypoints[i].pt.x, keypoints[i].pt.y);
     }
     return true;
 }

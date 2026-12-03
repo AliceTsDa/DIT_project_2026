@@ -5,3 +5,4 @@ search_debug
 cache/
 output/
 *.log
+update_cache

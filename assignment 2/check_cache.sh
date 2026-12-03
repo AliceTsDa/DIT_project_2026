@@ -1,16 +1,18 @@
 #!/bin/bash
-# Checks the SIFT descriptor cache: for every image, is its cache file there,
-# is it complete, and how many descriptors does it have.
+# Checks the SIFT cache: for every image, is its cache file there,
+# is it complete, and how many keypoints (descriptors) does it have.
 #
 # Usage: ./check_cache.sh [cache_dir] [split_file] [num_mirflickr]
 #   defaults:            cache       split.txt    25000
 #
 # Cache file format (see DescriptorSet::save):
-#   4 bytes int count, then count * 128 bytes.
-# A file is OK when its size is exactly 4 + count * 128.
+#   4 bytes int count, then count * 2 floats (x, y), then count * 128 bytes.
+# A file is OK when its size is exactly 4 + count * 136.
+# A file in the old format of assignment 1 (4 + count * 128, no positions)
+# is reported as OLD (update it with ./update_cache).
 #
 # Output: one line per image   <status> <descriptors> <image>
-#   status: OK, MISSING or DAMAGED
+#   status: OK, OLD, MISSING or DAMAGED
 # and a summary at the end.
 
 # Work from the folder of this script (code/), so it can be started from
@@ -33,6 +35,7 @@ fi
 ok=0
 missing=0
 damaged=0
+old=0
 empty=0
 total_descriptors=0
 
@@ -58,7 +61,12 @@ check_file() {
     # first 4 bytes = number of descriptors
     local count
     count=$(od -An -t d4 -N4 "$file" | tr -d ' ')
-    if [ "$size" -ne $((4 + count * 128)) ]; then
+    if [ "$count" -gt 0 ] && [ "$size" -eq $((4 + count * 128)) ]; then
+        printf "%-8s %6s %s\n" "OLD" "$count" "$image"
+        old=$((old + 1))
+        return
+    fi
+    if [ "$size" -ne $((4 + count * 136)) ]; then
         printf "%-8s %6s %s\n" "DAMAGED" "$count" "$image"
         damaged=$((damaged + 1))
         return
@@ -86,9 +94,10 @@ for ((n = 1; n <= NUM_MIR; n++)); do
 done
 
 echo "----------------------------------------"
-echo "Images checked:          $((ok + missing + damaged))"
+echo "Images checked:          $((ok + old + missing + damaged))"
 echo "OK:                      $ok"
 echo "  of these with 0 SIFT:  $empty"
+echo "OLD format:              $old"
 echo "MISSING:                 $missing"
 echo "DAMAGED:                 $damaged"
 echo "Total descriptors (OK):  $total_descriptors"

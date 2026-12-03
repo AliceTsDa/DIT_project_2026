@@ -3,7 +3,8 @@
 #include <string>
 #include <vector>
 
-// The SIFT descriptors of one image.
+// The SIFT keypoints of one image: for every keypoint its position (x, y)
+// in pixels and its descriptor.
 // OpenCV gives SIFT values as floats, but they are always whole numbers
 // 0..255, so we keep them as unsigned char (4 times less memory and disk).
 // All descriptors are stored one after the other in one vector:
@@ -19,6 +20,10 @@ public:
     // Value j (0..127) of descriptor i
     int getValue(int i, int j) const;
 
+    // Position of keypoint i in the image (pixels, as given by OpenCV)
+    float getX(int i) const;
+    float getY(int i) const;
+
     // Copies descriptor i into a float vector of size DIM
     std::vector<float> getDescriptor(int i) const;
 
@@ -27,15 +32,19 @@ public:
 
     void clear();
 
-    // Appends one descriptor (DIM values, each 0..255)
-    void add(const std::vector<unsigned char>& descriptor);
+    // Appends one keypoint: its descriptor (DIM values, each 0..255)
+    // and its position
+    void add(const std::vector<unsigned char>& descriptor, float x, float y);
 
-    // Binary file: int count, then count * DIM bytes.
-    // load() returns false if the file is missing or damaged.
+    // Binary file: int count, then count * 2 floats (x, y of every keypoint),
+    // then count * DIM bytes (the descriptors). File size = 4 + count * 136.
+    // load() returns false if the file is missing, damaged or in the old
+    // format of assignment 1 (descriptors only, without positions).
     bool save(const std::string& fileName) const;
     bool load(const std::string& fileName);
 
 private:
     int count;
     std::vector<unsigned char> data;
+    std::vector<float> positions;  // x0, y0, x1, y1, ...
 };

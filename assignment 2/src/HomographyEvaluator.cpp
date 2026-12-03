@@ -1,5 +1,7 @@
 #include "HomographyEvaluator.h"
 
+#include <algorithm>
+
 #include "Homography.h"
 
 using namespace std;
@@ -35,6 +37,7 @@ void HomographyEvaluator::addQuery(int q, const vector<VerifiedCandidate>& verif
         }
         numCornerErrors++;
         sumCornerError += error;
+        errors.push_back(make_pair(error, database.getQuerySequence(q) + " 1->" + to_string(j)));
         if (error < ACCURATE_CORNER_ERROR) {
             numAccurate++;
         }
@@ -67,4 +70,14 @@ int HomographyEvaluator::getNumValid() const {
 
 int HomographyEvaluator::getNumNoCornerError() const {
     return numNoCornerError;
+}
+
+vector<pair<double, string> > HomographyEvaluator::getLargestErrors(int n) const {
+    vector<pair<double, string> > sorted = errors;
+    sort(sorted.begin(), sorted.end());  // smallest first
+    vector<pair<double, string> > result;
+    for (int i = (int)sorted.size() - 1; i >= 0 && (int)result.size() < n; i--) {
+        result.push_back(sorted[i]);
+    }
+    return result;
 }

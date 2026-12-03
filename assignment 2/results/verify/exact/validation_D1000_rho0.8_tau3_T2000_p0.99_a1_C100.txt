@@ -1132,9 +1132,9 @@ MeanBeforeMAP@10: 0.800035
 MeanAfterRecall@5: 0.956522
 MeanAfterRecall@10: 0.965217
 MeanAfterMAP@10: 0.963768
-AverageCandidateTimeMs: 0.270122
-AverageVerificationTimeMs: 42832.617206
-AverageTotalTimeMs: 42832.887328
+AverageCandidateTimeMs: 0.275974
+AverageVerificationTimeMs: 42892.039119
+AverageTotalTimeMs: 42892.315093
 ValidHomographyRate: 0.965217
 AccurateHomographyRate5px: 0.765217
 MeanCornerErrorPx: 3.239453

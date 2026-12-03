@@ -31,7 +31,7 @@
 # <setting> = rho<rho>_tau<tau>_T<T>_p<p>_a<adaptive>:
 #   <set>_D<D>_<setting>_C<C>.txt     output file of one C (format of the assignment)
 #   <set>_D<D>_<setting>_C<list>.log  everything the program printed (list: 20-50-100)
-#   summary_<setting>.txt             the table below
+#   summary_<set>_<setting>.txt       the table below (<set> as given: validation, test or both)
 
 # Work from the folder of this script (code/), so it can be started from
 # anywhere.
@@ -120,7 +120,7 @@ FORMAT="%-10s %6s %4s | %8s %8s | %8s %8s | %10s %10s | %7s %7s %9s\n"
 for method in $METHODS; do
     OUT_DIR=results/verify/$method
     mkdir -p "$OUT_DIR"
-    SUMMARY="$OUT_DIR/summary_$SETTING.txt"
+    SUMMARY="$OUT_DIR/summary_${SET}_$SETTING.txt"
 
     {
         echo "$method, K = $VOCAB, S = $S, seed = $SEED"

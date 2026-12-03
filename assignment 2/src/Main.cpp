@@ -274,6 +274,8 @@ int main(int argc, char* argv[]) {
     }
     vector<double> totalCandidateMs(numC, 0.0);
     vector<double> totalVerificationMs(numC, 0.0);
+    vector<double> totalMatchMs(numC, 0.0);   // parts of the verification time
+    vector<double> totalRansacMs(numC, 0.0);
     vector<int> fewerThanC(numC, 0);
     int notPrefix = 0;
     int pairsFromCache = 0;
@@ -338,6 +340,8 @@ int main(int argc, char* argv[]) {
             double verificationMs = 0;
             for (int k = 0; k < c; k++) {
                 verificationMs += firstC[k].matchTimeMs + firstC[k].ransacTimeMs;
+                totalMatchMs[i] += firstC[k].matchTimeMs;
+                totalRansacMs[i] += firstC[k].ransacTimeMs;
             }
             chrono::steady_clock::time_point start = chrono::steady_clock::now();
             vector<VerifiedCandidate> afterSorted = GeometricVerifier::sortByInliers(firstC);
@@ -393,6 +397,8 @@ int main(int argc, char* argv[]) {
         printf("  queries with fewer than C candidates: %d\n", fewerThanC[i]);
         printf("  average time per query: candidates %.2f ms, verification %.1f ms\n",
                totalCandidateMs[i] / numQueries, totalVerificationMs[i] / numQueries);
+        printf("  verification = nearest neighbors %.1f ms + ratio test and RANSAC %.1f ms"
+               " + sorting\n", totalMatchMs[i] / numQueries, totalRansacMs[i] / numQueries);
         printf("  relevant pairs: %d, valid homographies %d (%.4f), accurate < 5 px %.4f,\n",
                h.getNumPairs(), h.getNumValid(), h.getValidRate(), h.getAccurateRate());
         if (h.hasCornerError()) {
@@ -401,6 +407,13 @@ int main(int argc, char* argv[]) {
             printf("  mean corner error NA");
         }
         printf(" (valid without a corner error: %d)\n", h.getNumNoCornerError());
+        vector<pair<double, string> > largest = h.getLargestErrors(5);
+        printf("  largest corner errors:");
+        for (int k = 0; k < (int)largest.size(); k++) {
+            printf(" %s %.1f px%s", largest[k].second.c_str(), largest[k].first,
+                   k + 1 < (int)largest.size() ? "," : "");
+        }
+        printf("\n");
         printSummaries("Before (ranking of the search method):", before[i]);
         printSummaries("Re-ranked by SIFT matches:", byMatches[i]);
         printSummaries("After (re-ranked by RANSAC inliers):", after[i]);

@@ -1,0 +1,4 @@
+exact, K = 256, S = 500, seed = 1
+rho = 0.8, tau = 3, T = 2000, p = 0.99, adaptive = 0, match cache = 1
+set             D    C |  mAP bef  mAP aft | R@10 bef R@10 aft |  cand (ms) verif (ms) |   valid  acc5px corner px
+validation   1000   50 |   0.8000   0.9130 |   0.8348   0.9130 |     0.3108 28405.0598 |  0.9130  0.7826    2.7260

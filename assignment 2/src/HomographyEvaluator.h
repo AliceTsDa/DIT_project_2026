@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "GroundTruth.h"
@@ -41,6 +43,10 @@ public:
     // valid but not accurate, without a corner error; should be 0)
     int getNumNoCornerError() const;
 
+    // The n largest corner errors with their pair, e.g. (130.6, "v_bird 1->6"),
+    // largest first (to find the failure cases for the report)
+    std::vector<std::pair<double, std::string> > getLargestErrors(int n) const;
+
 private:
     const ImageDatabase& database;
     const GroundTruth& groundTruth;
@@ -50,4 +56,5 @@ private:
     int numNoCornerError;
     int numCornerErrors;
     double sumCornerError;
+    std::vector<std::pair<double, std::string> > errors;  // every corner error and its pair
 };

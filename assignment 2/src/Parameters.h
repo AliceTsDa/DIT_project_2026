@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 // All command line parameters of the program.
 // The fields are public: the class is a simple "bag" of settings that the
@@ -50,6 +51,10 @@ public:
     double confidence;       // -p   wanted probability for the adaptive trials
     int adaptive;            // -adaptive 0 or 1
 
+    // Our extra flags for the experiments (see printUsage)
+    std::vector<int> candidateCounts;  // -Clist, e.g. 20,50,100 (empty = not given)
+    int matchCache;                    // -matchcache 0 or 1
+
     // Sets all default values
     Parameters();
 
@@ -58,6 +63,13 @@ public:
 
     // Prints all parameters (only the ones of the chosen method)
     void print() const;
+
+    // The values of C to evaluate: the -Clist values, or only -C
+    std::vector<int> getCandidateCounts() const;
+
+    // Output file for one value of C: with -Clist "_C<C>" is added before
+    // the extension (output/out.txt -> output/out_C20.txt), else -o itself
+    std::string outputFileFor(int c) const;
 
     // Prints how to run the program
     static void printUsage(const char* programName);
@@ -70,5 +82,6 @@ private:
 
     static int toInt(const std::string& flag, const std::string& value);
     static double toDouble(const std::string& flag, const std::string& value);
+    static std::vector<int> toIntList(const std::string& flag, const std::string& value);
     static bool isMethodFlag(const std::string& flag);
 };

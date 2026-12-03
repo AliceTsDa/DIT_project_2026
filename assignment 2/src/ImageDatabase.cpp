@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include <opencv2/imgcodecs.hpp>
+
 using namespace std;
 
 ImageDatabase::ImageDatabase() {
@@ -43,6 +45,18 @@ const string& ImageDatabase::getImageSequence(int i) const {
     return imageSequences[i];
 }
 
+int ImageDatabase::getImageNumber(int i) const {
+    return imageNumbers[i];
+}
+
+const string& ImageDatabase::getImagePath(int i) const {
+    return imagePaths[i];
+}
+
+const string& ImageDatabase::getImageCacheName(int i) const {
+    return imageCacheNames[i];
+}
+
 int ImageDatabase::getNumQueries() const {
     return (int)queryVectors.size();
 }
@@ -53,6 +67,22 @@ const vector<float>& ImageDatabase::getQueryVector(int q) const {
 
 const string& ImageDatabase::getQuerySequence(int q) const {
     return querySequences[q];
+}
+
+const string& ImageDatabase::getQueryPath(int q) const {
+    return queryPaths[q];
+}
+
+const string& ImageDatabase::getQueryCacheName(int q) const {
+    return queryCacheNames[q];
+}
+
+int ImageDatabase::getQueryWidth(int q) const {
+    return queryWidths[q];
+}
+
+int ImageDatabase::getQueryHeight(int q) const {
+    return queryHeights[q];
 }
 
 bool ImageDatabase::isRelevant(int q, int i) const {
@@ -79,12 +109,26 @@ void ImageDatabase::addHpatches(const Parameters& params, const Split& split, Ve
             }
 
             if (n == 1) {
+                // the image size is needed for the corner error (reading
+                // the image is not part of any measured time)
+                cv::Mat image = cv::imread(imagePath, cv::IMREAD_GRAYSCALE);
+                if (image.empty()) {
+                    fprintf(stderr, "Error: cannot read image %s\n", imagePath.c_str());
+                    exit(1);
+                }
                 queryVectors.push_back(x);
                 querySequences.push_back(sequence);
+                queryPaths.push_back(imagePath);
+                queryCacheNames.push_back(cacheName);
+                queryWidths.push_back(image.cols);
+                queryHeights.push_back(image.rows);
             } else {
                 vectors.push_back(x);
                 imageIds.push_back(sequence + "/" + to_string(n));
                 imageSequences.push_back(sequence);
+                imageNumbers.push_back(n);
+                imagePaths.push_back(imagePath);
+                imageCacheNames.push_back(cacheName);
             }
         }
     }
@@ -123,6 +167,9 @@ void ImageDatabase::addMirflickr(const Parameters& params, VectorCache& cache) {
             vectors.push_back(x);
             imageIds.push_back(fileName);
             imageSequences.push_back("");
+            imageNumbers.push_back(0);
+            imagePaths.push_back(imagePath);
+            imageCacheNames.push_back(cacheName);
             added++;
         }
 

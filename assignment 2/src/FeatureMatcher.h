@@ -4,6 +4,7 @@
 
 #include "DescriptorSet.h"
 #include "Match.h"
+#include "NearestNeighbors.h"
 
 // Matches the SIFT descriptors of the query Q to those of a candidate image I.
 //
@@ -17,6 +18,11 @@
 // already reaches the current second-best distance: that descriptor
 // cannot be one of the two nearest. The result is the same as without
 // the early stop.
+//
+// The work is split in two parts, so that the expensive first part can be
+// cached (MatchCache) and reused for every rho:
+//   findNeighbors: the two nearest descriptors in I of every descriptor of Q
+//   ratioTest:     the matches that pass Lowe's test for a given rho
 class FeatureMatcher {
 public:
     static const int BLOCK = 16;  // DescriptorSet::DIM must be a multiple of it
@@ -27,6 +33,11 @@ public:
     // descriptors. Empty if I has fewer than 2 descriptors.
     std::vector<Match> match(const DescriptorSet& query, const DescriptorSet& image,
                              double rho);
+
+    // The two parts of match()
+    NearestNeighbors findNeighbors(const DescriptorSet& query, const DescriptorSet& image);
+    static std::vector<Match> ratioTest(const DescriptorSet& query, const DescriptorSet& image,
+                                        const NearestNeighbors& neighbors, double rho);
 
     // Same result, without the early stop (slower; for testing)
     std::vector<Match> matchSimple(const DescriptorSet& query, const DescriptorSet& image,
@@ -41,6 +52,6 @@ private:
     long numDistances;
     long numStoppedEarly;
 
-    std::vector<Match> matchAll(const DescriptorSet& query, const DescriptorSet& image,
-                                double rho, bool earlyStop);
+    NearestNeighbors neighborsAll(const DescriptorSet& query, const DescriptorSet& image,
+                                  bool earlyStop);
 };

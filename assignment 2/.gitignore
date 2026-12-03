@@ -1,11 +1,11 @@
 obj/
 obj_debug/
-verify
-verify_debug
+/verify
+/verify_debug
 cache/
 output/
 *.log
-update_cache
-test_homography
-test_matcher
-test_ransac
+/update_cache
+/test_homography
+/test_matcher
+/test_ransac

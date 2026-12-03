@@ -41,6 +41,7 @@ Parameters::Parameters() {
     maxTrials = 2000;
     confidence = 0.99;
     adaptive = 1;
+    matchCache = 0;
 }
 
 void Parameters::parse(int argc, char* argv[]) {
@@ -69,6 +70,10 @@ void Parameters::parse(int argc, char* argv[]) {
         i += 2;
     }
 
+    // with -Clist, the candidates searched and verified are the largest C
+    if (!candidateCounts.empty()) {
+        numCandidates = candidateCounts.back();
+    }
     validate();
 }
 
@@ -127,6 +132,8 @@ void Parameters::parseFlag(const string& flag, const string& value) {
     if (flag == "-T") { maxTrials = toInt(flag, value); return; }
     if (flag == "-p") { confidence = toDouble(flag, value); return; }
     if (flag == "-adaptive") { adaptive = toInt(flag, value); return; }
+    if (flag == "-Clist") { candidateCounts = toIntList(flag, value); return; }
+    if (flag == "-matchcache") { matchCache = toInt(flag, value); return; }
 
     // Method flags: accepted only for the chosen method
     if (method == "lsh") {
@@ -170,6 +177,14 @@ void Parameters::validate() const {
     if (maxTrials < 1) { fprintf(stderr, "Error: -T must be >= 1\n"); ok = false; }
     if (confidence <= 0 || confidence >= 1) { fprintf(stderr, "Error: -p must be in (0, 1)\n"); ok = false; }
     if (adaptive != 0 && adaptive != 1) { fprintf(stderr, "Error: -adaptive must be 0 or 1\n"); ok = false; }
+    if (matchCache != 0 && matchCache != 1) { fprintf(stderr, "Error: -matchcache must be 0 or 1\n"); ok = false; }
+    for (int i = 0; i < (int)candidateCounts.size(); i++) {
+        if (candidateCounts[i] < 10 || (i > 0 && candidateCounts[i] <= candidateCounts[i - 1])) {
+            fprintf(stderr, "Error: -Clist values must be >= 10 and increasing\n");
+            ok = false;
+            break;
+        }
+    }
 
     if (method == "lsh") {
         if (lshK < 1) { fprintf(stderr, "Error: -k must be >= 1\n"); ok = false; }
@@ -254,6 +269,34 @@ void Parameters::print() const {
     printf("  -T      %d\n", maxTrials);
     printf("  -p      %g\n", confidence);
     printf("  -adaptive %d\n", adaptive);
+    if (!candidateCounts.empty()) {
+        printf("  -Clist  ");
+        for (int i = 0; i < (int)candidateCounts.size(); i++) {
+            printf("%s%d", i > 0 ? "," : "", candidateCounts[i]);
+        }
+        printf("\n");
+    }
+    printf("  -matchcache %d\n", matchCache);
+}
+
+vector<int> Parameters::getCandidateCounts() const {
+    if (candidateCounts.empty()) {
+        return vector<int>(1, numCandidates);
+    }
+    return candidateCounts;
+}
+
+string Parameters::outputFileFor(int c) const {
+    if (candidateCounts.empty()) {
+        return outputFile;
+    }
+    string suffix = "_C" + to_string(c);
+    size_t dot = outputFile.rfind('.');
+    size_t slash = outputFile.rfind('/');
+    if (dot == string::npos || (slash != string::npos && dot < slash)) {
+        return outputFile + suffix;  // no extension
+    }
+    return outputFile.substr(0, dot) + suffix + outputFile.substr(dot);
 }
 
 void Parameters::printUsage(const char* programName) {
@@ -263,6 +306,11 @@ void Parameters::printUsage(const char* programName) {
     printf("  -vocab <int> -S <int> -D <int> -seed <int> -cache <dir>\n");
     printf("Geometric verification flags:\n");
     printf("  -C <int> -rho <double> -tau <double> -T <int> -p <double> -adaptive <0|1>\n");
+    printf("Extra flags for the experiments:\n");
+    printf("  -Clist <int,int,...>  increasing values of C, e.g. 20,50,100: one run with the\n");
+    printf("                        largest C, one output file per C (out.txt -> out_C20.txt)\n");
+    printf("  -matchcache <0|1>     reuse the nearest neighbors of SIFT matching from\n");
+    printf("                        <cache>/matches, with their stored time (default 0)\n");
     printf("Methods and their flags:\n");
     printf("  -exact\n");
     printf("  -lsh       -k <int> -L <int> -w <double> [-maxcand <int>]\n");
@@ -287,6 +335,21 @@ double Parameters::toDouble(const string& flag, const string& value) {
     if (value.empty() || *end != '\0') {
         fprintf(stderr, "Error: %s expects a number, got '%s'\n", flag.c_str(), value.c_str());
         exit(1);
+    }
+    return result;
+}
+
+// "20,50,100" -> {20, 50, 100}
+vector<int> Parameters::toIntList(const string& flag, const string& value) {
+    vector<int> result;
+    string part;
+    for (int i = 0; i <= (int)value.size(); i++) {
+        if (i == (int)value.size() || value[i] == ',') {
+            result.push_back(toInt(flag, part));
+            part = "";
+        } else {
+            part += value[i];
+        }
     }
     return result;
 }

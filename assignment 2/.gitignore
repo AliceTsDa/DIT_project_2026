@@ -6,3 +6,4 @@ cache/
 output/
 *.log
 update_cache
+test_homography

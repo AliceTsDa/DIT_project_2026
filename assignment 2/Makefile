@@ -1,6 +1,6 @@
-# Makefile for the image search program (assignment 1)
-#   make        -> optimized program "search" (for experiments)
-#   make debug  -> program "search_debug" with debug info, no optimization (for gdb / VS Code)
+# Makefile for the geometric verification program (assignment 2)
+#   make        -> optimized program "verify" (for experiments)
+#   make debug  -> program "verify_debug" with debug info, no optimization (for gdb / VS Code)
 #   make update_cache -> one-off program that adds the keypoint positions to the SIFT cache
 
 CXX         = g++
@@ -12,8 +12,8 @@ LDLIBS      = $(shell pkg-config --libs opencv4)
 SRC_DIR       = src
 OBJ_DIR       = obj
 DEBUG_OBJ_DIR = obj_debug
-TARGET        = search
-DEBUG_TARGET  = search_debug
+TARGET        = verify
+DEBUG_TARGET  = verify_debug
 
 UPDATE_TARGET = update_cache
 

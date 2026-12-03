@@ -34,6 +34,13 @@ Parameters::Parameters() {
 
     pqM = 16;
     pqBits = 8;
+
+    numCandidates = 50;
+    rho = 0.8;
+    tau = 3;
+    maxTrials = 2000;
+    confidence = 0.99;
+    adaptive = 1;
 }
 
 void Parameters::parse(int argc, char* argv[]) {
@@ -113,6 +120,14 @@ void Parameters::parseFlag(const string& flag, const string& value) {
     if (flag == "-D") { numMirflickr = toInt(flag, value); return; }
     if (flag == "-seed") { seed = toInt(flag, value); return; }
 
+    // Geometric verification flags
+    if (flag == "-C") { numCandidates = toInt(flag, value); return; }
+    if (flag == "-rho") { rho = toDouble(flag, value); return; }
+    if (flag == "-tau") { tau = toDouble(flag, value); return; }
+    if (flag == "-T") { maxTrials = toInt(flag, value); return; }
+    if (flag == "-p") { confidence = toDouble(flag, value); return; }
+    if (flag == "-adaptive") { adaptive = toInt(flag, value); return; }
+
     // Method flags: accepted only for the chosen method
     if (method == "lsh") {
         if (flag == "-k") { lshK = toInt(flag, value); return; }
@@ -149,6 +164,13 @@ void Parameters::validate() const {
     if (maxSiftPerImage < 1) { fprintf(stderr, "Error: -S must be >= 1\n"); ok = false; }
     if (numMirflickr < 0) { fprintf(stderr, "Error: -D must be >= 0\n"); ok = false; }
 
+    if (numCandidates < 10) { fprintf(stderr, "Error: -C must be >= 10\n"); ok = false; }
+    if (rho <= 0 || rho >= 1) { fprintf(stderr, "Error: -rho must be in (0, 1)\n"); ok = false; }
+    if (tau <= 0) { fprintf(stderr, "Error: -tau must be > 0\n"); ok = false; }
+    if (maxTrials < 1) { fprintf(stderr, "Error: -T must be >= 1\n"); ok = false; }
+    if (confidence <= 0 || confidence >= 1) { fprintf(stderr, "Error: -p must be in (0, 1)\n"); ok = false; }
+    if (adaptive != 0 && adaptive != 1) { fprintf(stderr, "Error: -adaptive must be 0 or 1\n"); ok = false; }
+
     if (method == "lsh") {
         if (lshK < 1) { fprintf(stderr, "Error: -k must be >= 1\n"); ok = false; }
         if (lshL < 1) { fprintf(stderr, "Error: -L must be >= 1\n"); ok = false; }
@@ -162,7 +184,13 @@ void Parameters::validate() const {
         if (cubeProbes < 1) { fprintf(stderr, "Error: -probes must be >= 1\n"); ok = false; }
     }
     if (method == "ivfflat" || method == "ivfpq") {
-        if (ivfClusters < 0) { fprintf(stderr, "Error: -kclusters must be >= 1\n"); ok = false; }
+        if (ivfClusters == 0) {
+            fprintf(stderr, "Error: -kclusters is required for -%s\n", method.c_str());
+            ok = false;
+        } else if (ivfClusters < 1) {
+            fprintf(stderr, "Error: -kclusters must be >= 1\n");
+            ok = false;
+        }
         if (ivfProbe < 1) { fprintf(stderr, "Error: -nprobe must be >= 1\n"); ok = false; }
     }
     if (method == "ivfpq") {
@@ -212,17 +240,20 @@ void Parameters::print() const {
         printf("  -probes %d\n", cubeProbes);
     }
     if (method == "ivfflat" || method == "ivfpq") {
-        if (ivfClusters == 0) {
-            printf("  -kclusters ceil(sqrt(n))\n");
-        } else {
-            printf("  -kclusters %d\n", ivfClusters);
-        }
+        printf("  -kclusters %d\n", ivfClusters);
         printf("  -nprobe %d\n", ivfProbe);
     }
     if (method == "ivfpq") {
         printf("  -M      %d\n", pqM);
         printf("  -nbits  %d\n", pqBits);
     }
+
+    printf("  -C      %d\n", numCandidates);
+    printf("  -rho    %g\n", rho);
+    printf("  -tau    %g\n", tau);
+    printf("  -T      %d\n", maxTrials);
+    printf("  -p      %g\n", confidence);
+    printf("  -adaptive %d\n", adaptive);
 }
 
 void Parameters::printUsage(const char* programName) {
@@ -230,6 +261,8 @@ void Parameters::printUsage(const char* programName) {
     printf("Common flags:\n");
     printf("  -hp <path> -mir <path> -split <file> -o <file> -set <validation|test>\n");
     printf("  -vocab <int> -S <int> -D <int> -seed <int> -cache <dir>\n");
+    printf("Geometric verification flags:\n");
+    printf("  -C <int> -rho <double> -tau <double> -T <int> -p <double> -adaptive <0|1>\n");
     printf("Methods and their flags:\n");
     printf("  -exact\n");
     printf("  -lsh       -k <int> -L <int> -w <double> [-maxcand <int>]\n");

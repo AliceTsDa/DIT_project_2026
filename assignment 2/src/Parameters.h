@@ -35,12 +35,20 @@ public:
     int cubeProbes;          // -probes
 
     // IVFFlat and IVFPQ
-    int ivfClusters;         // -kclusters (0 means: use ceil(sqrt(n)))
+    int ivfClusters;         // -kclusters (required, 0 = not given)
     int ivfProbe;            // -nprobe
 
     // IVFPQ only
     int pqM;                 // -M
     int pqBits;              // -nbits
+
+    // Geometric verification (assignment 2)
+    int numCandidates;       // -C   candidate images to verify
+    double rho;              // -rho Lowe's ratio
+    double tau;              // -tau inlier threshold in pixels
+    int maxTrials;           // -T   maximum RANSAC trials
+    double confidence;       // -p   wanted probability for the adaptive trials
+    int adaptive;            // -adaptive 0 or 1
 
     // Sets all default values
     Parameters();
